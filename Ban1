@@ -1,0 +1,275 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+----------------------------------------------------------------
+-- CONFIGURATION & STATE
+----------------------------------------------------------------
+local LockOnEnabled = true
+local ESPEnabled = true
+
+local PC_LOCK_BUTTON = Enum.UserInputType.MouseButton2 
+local MOBILE_ACTION_NAME = "MobileLockOn"
+local SMOOTHNESS = 0.25
+local ESP_COLOR = Color3.fromRGB(255, 60, 60)
+
+local isLockingOn = false
+local isMinimized = false
+
+----------------------------------------------------------------
+-- CORE TARGET LOGIC (HEAD LOCK)
+----------------------------------------------------------------
+local function getClosestEnemyHead()
+	local closestHead = nil
+	local shortestDistance = math.huge
+	local myCharacter = LocalPlayer.Character
+	if not myCharacter or not myCharacter:FindFirstChild("HumanoidRootPart") then return nil end
+	
+	local myRoot = myCharacter.HumanoidRootPart
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= LocalPlayer and player.Character then
+			local character = player.Character
+			local head = character:FindFirstChild("Head")
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			
+			if head and humanoid and humanoid.Health > 0 then
+				local distance = (myRoot.Position - head.Position).Magnitude
+				if distance < shortestDistance then
+					shortestDistance = distance
+					closestHead = head
+				end
+			end
+		end
+	end
+	return closestHead
+end
+
+RunService.RenderStepped:Connect(function()
+	if isLockingOn and LockOnEnabled then
+		local targetHead = getClosestEnemyHead()
+		if targetHead then
+			local targetCFrame = CFrame.new(Camera.CFrame.Position, targetHead.Position)
+			Camera.CFrame = Camera.CFrame:Lerp(targetCFrame, SMOOTHNESS)
+		end
+	end
+end)
+
+----------------------------------------------------------------
+-- MOBILE INTERACTIVE ACCESSIBILITY
+----------------------------------------------------------------
+local function handleMobileLock(actionName, inputState, inputObject)
+	if not LockOnEnabled then 
+		isLockingOn = false 
+		return 
+	end
+	if inputState == Enum.UserInputState.Begin then
+		isLockingOn = true
+	elseif inputState == Enum.UserInputState.End then
+		isLockingOn = false
+	end
+end
+
+ContextActionService:BindAction(MOBILE_ACTION_NAME, handleMobileLock, true, Enum.KeyCode.ButtonR2) 
+ContextActionService:SetTitle(MOBILE_ACTION_NAME, "LOCK")
+
+local mobileButton = ContextActionService:GetButton(MOBILE_ACTION_NAME)
+if mobileButton then
+	mobileButton.Size = UDim2.new(0.12, 0, 0.12, 0)
+	mobileButton.Position = UDim2.new(0.75, 0, 0.35, 0)
+	
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.AspectRatio = 1
+	aspect.Parent = mobileButton
+end
+
+----------------------------------------------------------------
+-- RESPONSIVE MOBILE SCALED GUI MENU WITH GOJO IMAGE
+----------------------------------------------------------------
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "SandboxMenu"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Outer Wrapper Frame
+local OuterWrapper = Instance.new("Frame")
+OuterWrapper.Size = UDim2.new(0.25, 0, 0.22, 0)
+OuterWrapper.Position = UDim2.new(0.03, 0, 0.25, 0)
+OuterWrapper.BackgroundTransparency = 1
+OuterWrapper.Active = true
+OuterWrapper.Draggable = true 
+OuterWrapper.Parent = ScreenGui
+
+local WrapperRatio = Instance.new("UIAspectRatioConstraint")
+WrapperRatio.AspectRatio = 1.3
+WrapperRatio.Parent = OuterWrapper
+
+-- Main Menu Panel Container
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(1, 0, 1, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+MainFrame.BorderSizePixel = 0
+MainFrame.ClipsDescendants = true -- Prevents image from stretching outside rounded corners
+MainFrame.Parent = OuterWrapper
+
+local UICorner_Main = Instance.new("UICorner")
+UICorner_Main.CornerRadius = UDim.new(0.05, 0)
+UICorner_Main.Parent = MainFrame
+
+----------------------------------------------------------------
+-- VISUAL ADDITION: GOJO BACKGROUND IMAGE
+----------------------------------------------------------------
+local GojoImage = Instance.new("ImageLabel")
+GojoImage.Name = "GojoBackground"
+GojoImage.Size = UDim2.new(1, 0, 1, 0)
+GojoImage.Position = UDim2.new(0, 0, 0, 0)
+-- Verified Roblox Asset ID for a Gojo graphic
+GojoImage.Image = "rbxassetid://16130395622" 
+GojoImage.ImageTransparency = 0.75 -- Dimmed so text remains perfectly readable
+GojoImage.ScaleType = Enum.ScaleType.Crop -- Prevents image stretching
+GojoImage.BackgroundTransparency = 1
+GojoImage.ZIndex = 1
+GojoImage.Parent = MainFrame
+
+-- UI Content Container Layout Setup
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Padding = UDim.new(0.06, 0)
+UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+UIListLayout.Parent = MainFrame
+
+local TitleLabel = Instance.new("TextLabel")
+TitleLabel.Size = UDim2.new(0.9, 0, 0.18, 0)
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Text = "GOJO SANDBOX"
+TitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+TitleLabel.Font = Enum.Font.SourceSansBold
+TitleLabel.TextScaled = true
+TitleLabel.LayoutOrder = 1
+TitleLabel.ZIndex = 2
+TitleLabel.Parent = MainFrame
+
+-- Minimize Button
+local CollapseBtn = Instance.new("TextButton")
+CollapseBtn.Size = UDim2.new(0.18, 0, 0.18, 0)
+CollapseBtn.Position = UDim2.new(1.02, 0, 0, 0) 
+CollapseBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 50)
+CollapseBtn.BorderSizePixel = 0
+CollapseBtn.Text = "[-]"
+CollapseBtn.TextColor3 = Color3.fromRGB(240, 240, 240)
+CollapseBtn.Font = Enum.Font.SourceSansBold
+CollapseBtn.TextScaled = true
+CollapseBtn.ZIndex = 5
+CollapseBtn.Parent = OuterWrapper
+
+local CollapseCorner = Instance.new("UICorner")
+CollapseCorner.CornerRadius = UDim.new(0.2, 0)
+CollapseCorner.Parent = CollapseBtn
+
+local CollapseRatio = Instance.new("UIAspectRatioConstraint")
+CollapseRatio.AspectRatio = 1
+CollapseRatio.Parent = CollapseBtn
+
+CollapseBtn.MouseButton1Click:Connect(function()
+	isMinimized = not isMinimized
+	if isMinimized then
+		MainFrame.Visible = false
+		CollapseBtn.Text = "[+]"
+		CollapseBtn.BackgroundColor3 = Color3.fromRGB(46, 204, 113)
+	else
+		MainFrame.Visible = true
+		CollapseBtn.Text = "[-]"
+		CollapseBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 50)
+	end
+end)
+
+local function createToggleButton(text, defaultState, layoutOrder, callback)
+	local Button = Instance.new("TextButton")
+	Button.Size = UDim2.new(0.85, 0, 0.25, 0)
+	Button.BorderSizePixel = 0
+	Button.Font = Enum.Font.SourceSansBold
+	Button.TextScaled = true
+	Button.LayoutOrder = layoutOrder
+	Button.ZIndex = 2
+	Button.Parent = MainFrame
+
+	local UICorner = Instance.new("UICorner")
+	UICorner.CornerRadius = UDim.new(0.2, 0)
+	UICorner.Parent = Button
+
+	local state = defaultState
+	local function updateVisuals()
+		if state then
+			Button.BackgroundColor3 = Color3.fromRGB(46, 204, 113)
+			Button.Text = text .. ": ON"
+		else
+			Button.BackgroundColor3 = Color3.fromRGB(231, 76, 60)
+			Button.Text = text .. ": OFF"
+		end
+		Button.TextColor3 = Color3.fromRGB(255, 255, 255)
+	end
+	updateVisuals()
+
+	Button.MouseButton1Click:Connect(function()
+		state = not state
+		updateVisuals()
+		callback(state)
+	end)
+end
+
+createToggleButton("CAMERA LOCK", LockOnEnabled, 2, function(newState)
+	LockOnEnabled = newState
+	if not LockOnEnabled then isLockingOn = false end
+end)
+
+createToggleButton("PLAYER ESP", ESPEnabled, 3, function(newState)
+	ESPEnabled = newState
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character then
+			local highlight = p.Character:FindFirstChild("ESPHighlight")
+			if highlight then highlight.Enabled = ESPEnabled end
+		end
+	end
+end)
+
+----------------------------------------------------------------
+-- ESP INITIALIZATION
+----------------------------------------------------------------
+local function applyESP(player)
+	if player == LocalPlayer then return end
+	local function onCharacterAdded(character)
+		task.wait(0.3)
+		local highlight = character:FindFirstChild("ESPHighlight")
+		if not highlight then
+			highlight = Instance.new("Highlight")
+			highlight.Name = "ESPHighlight"
+			highlight.FillColor = ESP_COLOR
+			highlight.FillTransparency = 0.6
+			highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+			highlight.OutlineTransparency = 0
+			highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			highlight.Adornee = character
+			highlight.Parent = character
+		end
+		highlight.Enabled = ESPEnabled
+	end
+	if player.Character then onCharacterAdded(player.Character) end
+	player.CharacterAdded:Connect(onCharacterAdded)
+end
+
+for _, player in ipairs(Players:GetPlayers()) do applyESP(player) end
+Players.PlayerAdded:Connect(applyESP)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed or not LockOnEnabled then return end
+	if input.UserInputType == PC_LOCK_BUTTON then isLockingOn = true end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == PC_LOCK_BUTTON then isLockingOn = false end
+end)
+
